@@ -757,6 +757,42 @@
       // KOSONG — semua data dari Supabase, di-populate oleh adminapp:ready handler.
       const BRIEFS = {};
 
+      // ---- Bersihin link referensi (inline, biar halaman ini mandiri) ----
+      // Buang parameter tracking Instagram/GA. PENTING: 'dlrf' = deep-link redirect
+      // from → Instagram ngarahin ke reel LAIN → link acuan bisa 404 di web.
+      // Plus pastikan ada scheme (tanpa scheme → browser anggap relatif → kliknya
+      // 404 di domain dashboard sendiri, bukan ke situs tujuan).
+      // Sengaja inline (bukan ambil dari window.AdminApp) — biar tidak bergantung
+      // pada urutan load / kapan AdminApp ter-set.
+      const REF_TRACKING_PARAMS = [
+        'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
+        'srtk', 'dlrf', 'exln', 'igsh', 'igshid', 'si', 'fbclid', 'gclid',
+        'ref', 'ref_src', 'share_id', '_r', '_d', 'mibextid'
+      ];
+      function cleanRefLink(url) {
+        let s = String(url == null ? '' : url).trim();
+        if (!s) return '';
+        if (!/^https?:\/\//i.test(s)) {
+          if (/^\/\//.test(s)) s = 'https:' + s;
+          else if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(s)) s = 'https://' + s;
+          else return s;
+        }
+        let hash = '';
+        const hashIdx = s.indexOf('#');
+        if (hashIdx >= 0) { hash = s.slice(hashIdx); s = s.slice(0, hashIdx); }
+        const qIdx = s.indexOf('?');
+        if (qIdx < 0) return s + hash;
+        const base = s.slice(0, qIdx);
+        const kept = s.slice(qIdx + 1).split('&').filter(p => {
+          if (!p) return false;
+          let key = p.split('=')[0] || '';
+          try { key = decodeURIComponent(key); } catch (_) {}
+          key = key.trim().toLowerCase();
+          return REF_TRACKING_PARAMS.indexOf(key) < 0;
+        });
+        return base + (kept.length ? '?' + kept.join('&') : '') + hash;
+      }
+
       // ---- load brief ----
       const params = new URLSearchParams(window.location.search);
       const briefId = params.get('id') || 'b-1';
@@ -1308,7 +1344,7 @@
               <label>Video referensi (acuan kreator)</label>
               <div style="display: flex; flex-direction: column; gap: 6px;">
                 ${brief.reference_links.map((u, i) => {
-                  const clean = (window.AdminApp && window.AdminApp.cleanRefLink) ? window.AdminApp.cleanRefLink(u) : u;
+                  const clean = cleanRefLink(u);
                   return `
                   <a href="${escapeHtml(clean)}" target="_blank" rel="noopener" style="font-size: 13px; color: var(--accent);">
                     Referensi ${i + 1} — ${escapeHtml(clean)}

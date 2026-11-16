@@ -537,39 +537,62 @@
     return `${Number(m[3])} ${mon} ${m[1]}`;
   }
 
-  // Parameter tracking yang dibuang dari link referensi.
-  // PENTING: 'dlrf' = deep-link redirect from → Instagram ngarahin ke reel LAIN,
-  // jadi link acuan bisa mendarat ke halaman yang nggak ada. 'srtk' (share token)
-  // + 'exln' juga cuma noise. Param bermakna (mis. Google Drive '?id=') tetap disimpan.
+  // ---- Link referensi (video acuan buat kreator) ----
+  //
+  // Link biasanya di-copy-paste dari chat/Word/WhatsApp, jadi bisa ikut bawa
+  // karaktersampah:
+  //   - marker list di depan ("•", "‣", "-", "»")
+  //   - karakter INVISIBLE (U+2060 word joiner, U+200B zero-width, BOM, NBSP)
+  //   - whitespace di tengah (sisa line-wrap)
+  //   - scheme rusak ("https:/host" — satu slash, harus dua)
+  // Plus parameter tracking (Instagram/GA): 'dlrf' = deep-link redirect from →
+  // Instagram ngarahin ke reel LAIN, jadi link acuan bisa 404 di web.
+  //
+  // Semua dibersihkan di sini. Fungsinya juga didaftarkan sebagai
+  // window.cleanRefLink (lihat di bawah) supaya halaman HTML bisa panggil
+  // tanpa bergantung object AdminApp / CreatorApp.
   const REF_TRACKING_PARAMS = [
     'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
     'srtk', 'dlrf', 'exln', 'igsh', 'igshid', 'si', 'fbclid', 'gclid',
     'ref', 'ref_src', 'share_id', '_r', '_d', 'mibextid'
   ];
+  // Karakter zero-width / invisible yang sering ikut dari copy-paste Word/PDF
+  // Dibuat via new RegExp (bukan regex literal) — \uXXXX di dalam string escape
+  // dipahami semua engine, termasuk yang lama. Karakter ini INVISIBLE di layar,
+  // jadi sulit ketahuan kalau nyangkut dari copy-paste.
+  const REF_INVISIBLE_RE = new RegExp('[\\u200B-\\u200F\\u2028\\u2029\\u2060-\\u2064\\uFEFF]', 'g');
+  // Marker list / bullet di awal string
+  const REF_LEADING_MARKER_RE = new RegExp('^[\\s\\u2022\\u2023\\u25CF\\u25AA\\u25B8\\u25BA\\u00B7\\u25E6\\u25CB\\u2043\\u00BB\\u00AB*+\\-\\u2013\\u2014]+');
 
-  // Bersihin satu link referensi:
-  //  - buang parameter tracking (Instagram/GA)
-  //  - pastikan ada scheme. Tanpa scheme, browser anggap URL relatif → kliknya
-  //    404 di domain dashboard sendiri, bukan ke situs tujuan.
-  // Sengaja pakai string manipulation (bukan API URL) — biar jalan di semua
-  // browser tanpa dependency dan nggak diam-diam gagal.
   function cleanRefLink(url) {
-    let s = String(url == null ? '' : url).trim();
+    let s = String(url == null ? '' : url);
+    // 1) buang karakter invisible (copy-paste dari Word/PDF/WhatsApp)
+    s = s.replace(REF_INVISIBLE_RE, '');
+    // 2) NBSP & sejenis → spasi biasa
+    s = s.replace(new RegExp('[\\u00A0\\u2007\\u202F]', 'g'), ' ');
+    // 3) buang whitespace (URL nggak boleh ada spasi; line-wrap nyisa spasi di tengah)
+    s = s.replace(/\s+/g, ' ').trim();
+    // 4) buang marker list di depan ("•", "-", "‣", ...)
+    s = s.replace(REF_LEADING_MARKER_RE, '').trim();
     if (!s) return '';
+    // 5) perbaiki scheme rusak: "https:/host" → "https://host"
+    s = s.replace(/^(https?):\/(?!\/)/i, '$1://');
+    // 6) pastikan ada scheme. Tanpa scheme → browser anggap URL relatif →
+    //    kliknya 404 di domain dashboard sendiri, bukan ke situs tujuan.
     if (!/^https?:\/\//i.test(s)) {
       if (/^\/\//.test(s)) s = 'https:' + s;
       else if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(s)) s = 'https://' + s;
-      else return s; // bukan URL — biarkan, admin yang lihat
+      else return ''; // bukan URL sama sekali — jangan dipakai
     }
-    // pisah hash dulu, lalu query string
+    // 7) buang parameter tracking, pertahankan param yang bermakna
+    //    (mis. Google Drive '?id=', YouTube '?t=')
     let hash = '';
     const hashIdx = s.indexOf('#');
     if (hashIdx >= 0) { hash = s.slice(hashIdx); s = s.slice(0, hashIdx); }
     const qIdx = s.indexOf('?');
     if (qIdx < 0) return s + hash;
     const base = s.slice(0, qIdx);
-    const query = s.slice(qIdx + 1);
-    const kept = query.split('&').filter(p => {
+    const kept = s.slice(qIdx + 1).split('&').filter(p => {
       if (!p) return false;
       let key = p.split('=')[0] || '';
       try { key = decodeURIComponent(key); } catch (_) {}
@@ -578,6 +601,10 @@
     });
     return base + (kept.length ? '?' + kept.join('&') : '') + hash;
   }
+
+  // Daftarkan global biar halaman HTML bisa panggil window.cleanRefLink(...) tanpa
+  // bergantung pada object AdminApp / CreatorApp (yang baru ter-set setelah await).
+  window.cleanRefLink = cleanRefLink;
 
   // Normalisasi daftar link referensi: pecah per baris (kalau string), bersihkan,
   // buang yang kosong, buang duplikat.

@@ -162,38 +162,8 @@
       // bersih tanpa perlu admin simpan ulang. 'dlrf' bikin IG redirect ke
       // reel lain → link acuan bisa 404.
       //
-      // Helper-nya inline (bukan dari window.CreatorApp) — biar tidak bergantung
-      // pada urutan load / kapan CreatorApp ter-set.
-      const REF_TRACKING_PARAMS = [
-        'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
-        'srtk', 'dlrf', 'exln', 'igsh', 'igshid', 'si', 'fbclid', 'gclid',
-        'ref', 'ref_src', 'share_id', '_r', '_d', 'mibextid'
-      ];
-      function cleanRefLink(url) {
-        let s = String(url == null ? '' : url).trim();
-        if (!s) return '';
-        if (!/^https?:\/\//i.test(s)) {
-          if (/^\/\//.test(s)) s = 'https:' + s;
-          else if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(s)) s = 'https://' + s;
-          else return s;
-        }
-        let hash = '';
-        const hashIdx = s.indexOf('#');
-        if (hashIdx >= 0) { hash = s.slice(hashIdx); s = s.slice(0, hashIdx); }
-        const qIdx = s.indexOf('?');
-        if (qIdx < 0) return s + hash;
-        const base = s.slice(0, qIdx);
-        const kept = s.slice(qIdx + 1).split('&').filter(p => {
-          if (!p) return false;
-          let key = p.split('=')[0] || '';
-          try { key = decodeURIComponent(key); } catch (_) {}
-          key = key.trim().toLowerCase();
-          return REF_TRACKING_PARAMS.indexOf(key) < 0;
-        });
-        return base + (kept.length ? '?' + kept.join('&') : '') + hash;
-      }
       const refLinks = (Array.isArray(brief.reference_links) ? brief.reference_links : [])
-        .map(s => cleanRefLink(s))
+        .map(s => (window.cleanRefLink ? window.cleanRefLink(s) : String(s || '').trim()))
         .filter(Boolean);
       // Script disimpen sebagai JSON string: [{scene, script}, ...] — biar bisa jadi tabel
       // Scene/Script yang bisa nambah/hapus baris, bukan cuma 1 kotak teks polos.

@@ -532,8 +532,8 @@
       // cleanRefLink (dari admin-common.js) membuang parameter tracking IG/GA — penting
       // karena 'dlrf' bikin Instagram redirect ke reel lain → link acuan bisa 404.
       function parseRefLinks(textareaValue) {
-        const clean = (window.AdminApp && window.AdminApp.cleanRefLink)
-          ? window.AdminApp.cleanRefLink
+        const clean = window.cleanRefLink
+          ? window.cleanRefLink
           : (s => String(s || '').trim());
         return String(textareaValue || '')
           .split(/\r?\n/)
@@ -541,8 +541,8 @@
           .filter(Boolean);
       }
       function renderRefLinks(list) {
-        const clean = (window.AdminApp && window.AdminApp.cleanRefLink)
-          ? window.AdminApp.cleanRefLink
+        const clean = window.cleanRefLink
+          ? window.cleanRefLink
           : (s => String(s || '').trim());
         return (Array.isArray(list) ? list : []).map(clean).filter(Boolean).join('\n');
       }

@@ -286,6 +286,47 @@
     return newId;
   }
 
+  // Parameter tracking yang dibuang dari link referensi.
+  // PENTING: 'dlrf' = deep-link redirect from → Instagram ngarahin ke reel LAIN,
+  // jadi link acuan bisa mendarat ke halaman yang nggak ada. 'srtk' (share token)
+  // + 'exln' juga cuma noise. Param bermakna (mis. Google Drive '?id=') tetap disimpan.
+  const REF_TRACKING_PARAMS = [
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
+    'srtk', 'dlrf', 'exln', 'igsh', 'igshid', 'si', 'fbclid', 'gclid',
+    'ref', 'ref_src', 'share_id', '_r', '_d', 'mibextid'
+  ];
+
+  // Bersihin link referensi (acuan video buat kreator):
+  //  - buang parameter tracking (Instagram/GA)
+  //  - pastikan ada scheme. Tanpa scheme, browser anggap URL relatif → kliknya
+  //    404 di domain dashboard sendiri, bukan ke situs tujuan.
+  // Sengaja pakai string manipulation (bukan API URL) — biar jalan di semua
+  // browser tanpa dependency dan nggak diam-diam gagal.
+  function cleanRefLink(url) {
+    let s = String(url == null ? '' : url).trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) {
+      if (/^\/\//.test(s)) s = 'https:' + s;
+      else if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(s)) s = 'https://' + s;
+      else return s; // bukan URL — biarkan apa adanya
+    }
+    let hash = '';
+    const hashIdx = s.indexOf('#');
+    if (hashIdx >= 0) { hash = s.slice(hashIdx); s = s.slice(0, hashIdx); }
+    const qIdx = s.indexOf('?');
+    if (qIdx < 0) return s + hash;
+    const base = s.slice(0, qIdx);
+    const query = s.slice(qIdx + 1);
+    const kept = query.split('&').filter(p => {
+      if (!p) return false;
+      let key = p.split('=')[0] || '';
+      try { key = decodeURIComponent(key); } catch (_) {}
+      key = key.trim().toLowerCase();
+      return REF_TRACKING_PARAMS.indexOf(key) < 0;
+    });
+    return base + (kept.length ? '?' + kept.join('&') : '') + hash;
+  }
+
   // Tandai satu progress row sebagai superseded (dipakai kalau admin/kreator
   // secara manual menggeser video ke versi baru tanpa insert baru).
   async function supersedeProgress(id) {
@@ -340,6 +381,10 @@
     // Progress row yang masih aktif — yang 'superseded' (versi lama yg udah
     // diganti revisi) disembunyiin dari semua list/count.
     activeProgress: () => (data.progress || []).filter(p => p.status !== 'superseded'),
+    // Bersihin link referensi (buang param tracking IG/GA + pastikan ada scheme).
+    // Dipakai halaman brief detail biar link yg SUDAH tersimpan ikut bersih
+    // tanpa perlu admin simpan ulang.
+    cleanRefLink,
     saveProfile,
     getProofs: (paymentId) => (data.paymentProofs || []).filter(p => p.payment_id === paymentId),
     getProofDownloadUrl: async (filePath, expiresIn) => {

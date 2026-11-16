@@ -157,8 +157,12 @@
       let scriptDirty = false;
       // Link video referensi (acuan) — kolom briefs.reference_links (text[]).
       // Kalau empty / null → array kosong, section-nya nggak dirender.
+      // DIBERSIHIN pas render (bukan cuma pas simpan) — biar link yg udah
+      // ke-save dengan parameter tracking Instagram (dlrf/srtk/exln) ikut
+      // bersih tanpa perlu admin simpan ulang. 'dlrf' bikin IG redirect ke
+      // reel lain → link acuan bisa 404.
       const refLinks = (Array.isArray(brief.reference_links) ? brief.reference_links : [])
-        .map(s => String(s || '').trim())
+        .map(s => (A && A.cleanRefLink ? A.cleanRefLink(s) : String(s || '').trim()))
         .filter(Boolean);
       // Script disimpen sebagai JSON string: [{scene, script}, ...] — biar bisa jadi tabel
       // Scene/Script yang bisa nambah/hapus baris, bukan cuma 1 kotak teks polos.

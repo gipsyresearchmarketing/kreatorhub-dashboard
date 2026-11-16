@@ -529,14 +529,22 @@
       }
       function serializeScriptRows(rows) { return JSON.stringify(rows); }
       // Link video referensi: form = textarea 1 link per baris, database = array of URL.
+      // cleanRefLink (dari admin-common.js) membuang parameter tracking IG/GA — penting
+      // karena 'dlrf' bikin Instagram redirect ke reel lain → link acuan bisa 404.
       function parseRefLinks(textareaValue) {
+        const clean = (window.AdminApp && window.AdminApp.cleanRefLink)
+          ? window.AdminApp.cleanRefLink
+          : (s => String(s || '').trim());
         return String(textareaValue || '')
           .split(/\r?\n/)
-          .map(s => s.trim())
+          .map(s => clean(s.trim()))
           .filter(Boolean);
       }
       function renderRefLinks(list) {
-        return (Array.isArray(list) ? list : []).join('\n');
+        const clean = (window.AdminApp && window.AdminApp.cleanRefLink)
+          ? window.AdminApp.cleanRefLink
+          : (s => String(s || '').trim());
+        return (Array.isArray(list) ? list : []).map(clean).filter(Boolean).join('\n');
       }
       function renderScriptReadonlyTable(raw) {
         let rows = null;

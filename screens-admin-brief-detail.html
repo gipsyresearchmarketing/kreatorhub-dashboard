@@ -1307,10 +1307,13 @@
             <div class="field">
               <label>Video referensi (acuan kreator)</label>
               <div style="display: flex; flex-direction: column; gap: 6px;">
-                ${brief.reference_links.map((u, i) => `
-                  <a href="${escapeHtml(u)}" target="_blank" rel="noopener" style="font-size: 13px; color: var(--accent);">
-                    Referensi ${i + 1} — ${escapeHtml(u)}
-                  </a>`).join('')}
+                ${brief.reference_links.map((u, i) => {
+                  const clean = (window.AdminApp && window.AdminApp.cleanRefLink) ? window.AdminApp.cleanRefLink(u) : u;
+                  return `
+                  <a href="${escapeHtml(clean)}" target="_blank" rel="noopener" style="font-size: 13px; color: var(--accent);">
+                    Referensi ${i + 1} — ${escapeHtml(clean)}
+                  </a>`;
+                }).join('')}
               </div>
             </div>` : ''}
           </div>

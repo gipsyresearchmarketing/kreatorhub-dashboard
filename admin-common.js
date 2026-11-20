@@ -26,11 +26,14 @@
 (async function () {
   'use strict';
 
-  const DEFAULT_FEE = 300000;   // nominal fee default per video di-approve (editable di fee panel)
+  // Fee default per video di-approve kalau fee brief dikosongin (editable di panel
+  // Fee kreator & Disetujui). Dulu 300000, padahal fee standar yang dipake = 10 rb,
+  // jadi brief tanpa fee tiba-tiba nongol Rp 300 rb.
+  const DEFAULT_FEE = 10000;
 
   // Resolve fee untuk auto-create payment:
   // 1) fields.fee (admin override pas vote, kalo ada) → 2) brief.fee (kalo brief
-  //    punya nominal) → 3) DEFAULT_FEE=300000 fallback
+  //    punya nominal) → 3) DEFAULT_FEE fallback
   function resolveFeeForItem(item, fieldsFee) {
     if (fieldsFee != null) return Number(fieldsFee);
     if (item && item.brief_id) {

@@ -238,6 +238,9 @@
     .fee-table td.col-fee.fee-editable { cursor: pointer; }
     .fee-table td.col-fee.fee-editable strong { border-bottom: 1px dashed color-mix(in oklch, var(--muted) 60%, transparent); }
     .fee-table td.col-fee.fee-editable:hover strong { border-bottom-color: var(--accent); color: var(--accent); }
+    td.disetujui-fee-editable { cursor: pointer; }
+    td.disetujui-fee-editable strong { font-weight: inherit; border-bottom: 1px dashed color-mix(in oklch, var(--muted) 60%, transparent); }
+    td.disetujui-fee-editable:hover strong { border-bottom-color: var(--accent); color: var(--accent); }
     .fee-table .row-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
     /* group header row in fee table */
@@ -1081,7 +1084,7 @@
         </div>
         <div class="field">
           <label for="nb-fee">Fee (Rp)</label>
-          <input type="number" inputmode="numeric" min="0" step="1000" class="input" id="nb-fee" placeholder="mis. 300000" />
+          <input type="number" inputmode="numeric" min="0" step="1000" class="input" id="nb-fee" placeholder="Kosongin = Rp 10.000 (default)" />
         </div>
       </div>
 
@@ -3529,15 +3532,45 @@
             const payLabel = isPaid ? 'Sudah dibayar' : 'Belum dibayar';
             const updated = p.updated_at ? new Date(p.updated_at).toLocaleDateString('id-ID') : '—';
             const brand = p.brand || '—';
+            // Fee bisa diklik & diubah selama payment-nya ada dan belum lunas.
+            // Yang udah 'paid' dikunci — duitnya udah keluar, catatannya jangan berubah.
+            const feeCell = (pay && !isPaid)
+              ? `<td class="num-col disetujui-fee-editable" data-disetujui-fee="pay-${escapeHtml(p.id)}" title="Klik untuk ubah nominal fee"><strong>${formatRp(fee)}</strong></td>`
+              : `<td class="num-col"${isPaid ? ' title="Sudah dibayar — fee dikunci"' : ''}>${formatRp(fee)}</td>`;
             return `<tr data-row data-status="${escapeHtml(p.status)}" data-brand="${escapeHtml(brand)}" data-brief-id="${escapeHtml(p.brief_id || '')}">
               <td><strong data-video-link tabindex="0">${escapeHtml(p.title || '—')}</strong></td>
               <td><span class="brand-tag">${escapeHtml(brand.toUpperCase().slice(0, 18))}</span></td>
               <td>${escapeHtml(p.kreator || '—')}</td>
-              <td class="num-col">${formatRp(fee)}</td>
+              ${feeCell}
               <td><span class="status ${payStatus}">${payLabel}</span></td>
               <td class="num-col">${updated}</td>
             </tr>`;
           }).join('');
+
+      // Klik fee → ubah nominal. Delegation di tbody, dipasang sekali aja
+      // (renderDisetujuiPanel dipanggil ulang tiap data berubah).
+      if (!tbody._feeEditWired) {
+        tbody._feeEditWired = true;
+        tbody.addEventListener('click', async (e) => {
+          const cell = e.target.closest('[data-disetujui-fee]');
+          if (!cell) return;
+          e.stopPropagation(); // jangan ikut kebuka detail brief dari klik baris
+          const App = window.AdminApp;
+          const payId = cell.dataset.disetujuiFee;
+          const pay = (App.data.payments || []).find(x => x.id === payId);
+          if (!pay) return;
+          if (pay.status === 'paid') { showToast('Fee udah dibayar — nggak bisa diubah.', 'error'); return; }
+          const input = prompt('Nominal fee (Rp) untuk "' + (pay.video_title || 'video') + '":', Number(pay.fee) || 0);
+          if (input == null) return;
+          const newFee = parseInt(String(input).replace(/\D/g, ''), 10);
+          if (isNaN(newFee)) { showToast('Nominal tidak valid.', 'error'); return; }
+          try {
+            await App.updatePayment(payId, { fee: newFee });
+            showToast('Fee diperbarui jadi ' + formatRp(newFee) + '.');
+            renderDisetujuiPanel(App);
+          } catch (err) { showToast('Gagal ubah fee: ' + err.message, 'error'); }
+        });
+      }
     }
 
     function renderTopStats(A) {

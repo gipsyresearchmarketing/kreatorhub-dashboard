@@ -116,6 +116,15 @@
         return;
       }
 
+      // Video ini udah nempel ke brief (brief_id) → edit script di halaman brief-nya aja.
+      // Editor di halaman ini nebak brief dari kemiripan judul, jadi revisi script bisa
+      // ke-save ke brief LAIN — brief yang diedit nggak berubah dan pas balik keluar
+      // script lama. Halaman brief detail = satu-satunya editor script yang dipakai.
+      if (item.brief_id) {
+        window.location.replace('screens-brief-detail.html?id=' + encodeURIComponent(item.brief_id));
+        return;
+      }
+
       // find brief paling relevan: brand + kemiripan judul
       const briefs = A.data.briefs.filter(b => b.brand === item.brand);
       let matchedBrief = null;
